@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#185FA5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pluviómetro">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Pluviómetro — Kacho</title>
+<link rel="manifest" id="manifest-placeholder">
+<link rel="apple-touch-icon" id="apple-icon">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --blue:#185FA5;--blue-dark:#0C447C;--blue-light:#E6F1FB;--blue-mid:#B5D4F4;
+  --green:#3B6D11;--green-light:#EAF3DE;
+  --amber:#854F0B;--amber-light:#FAEEDA;
+  --red:#A32D2D;--red-light:#FCEBEB;
+  --bg:#F5F7FA;--surface:#fff;--border:#E2E6EA;
+  --text:#1A1A1A;--text2:#6B7280;--text3:#9CA3AF;
+  --radius:14px;--radius-sm:10px;
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);overscroll-behavior:none;}
+.app{display:flex;flex-direction:column;height:100vh;max-width:480px;margin:0 auto;background:var(--bg);}
+
+/* STATUS BAR */
+.status-bar{background:var(--blue);padding:env(safe-area-inset-top,12px) 20px 12px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;}
+.status-bar h1{color:#fff;font-size:18px;font-weight:600;letter-spacing:.2px;}
+.status-bar .sb-right{display:flex;align-items:center;gap:10px;}
+.status-bar .clock{color:rgba(255,255,255,.85);font-size:13px;}
+.status-bar .mm-badge{background:rgba(255,255,255,.2);color:#fff;font-size:11px;padding:3px 8px;border-radius:99px;}
+
+/* SCREEN */
+.screen{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.page{display:none;flex-direction:column;flex:1;overflow:hidden;}
+.page.active{display:flex;}
+.scroll{flex:1;overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch;}
+
+/* METRICS */
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.metric{background:var(--surface);border-radius:var(--radius);padding:14px;border:1px solid var(--border);}
+.metric.hero{background:var(--blue);border-color:var(--blue);}
+.metric .lbl{font-size:11px;color:var(--text2);margin-bottom:5px;font-weight:500;}
+.metric.hero .lbl{color:rgba(255,255,255,.75);}
+.metric .val{font-size:24px;font-weight:700;color:var(--text);}
+.metric.hero .val{color:#fff;}
+.metric .unit{font-size:11px;color:var(--text3);font-weight:400;}
+.metric.hero .unit{color:rgba(255,255,255,.7);}
+
+/* CHART */
+.chart-card{background:var(--surface);border-radius:var(--radius);padding:14px;margin-bottom:14px;border:1px solid var(--border);}
+.card-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:10px;}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+.leg{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text2);}
+.leg-sq{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+
+/* RECORDS */
+.sec-label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;}
+.rec{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;}
+.rec-dot{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.rec-body{flex:1;min-width:0;}
+.rec-date{font-size:13px;font-weight:600;color:var(--text);}
+.rec-sub{font-size:11px;color:var(--text2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.rec-right{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.rec-mm{font-size:17px;font-weight:700;color:var(--blue);}
+.rec-mmunit{font-size:10px;color:var(--text3);font-weight:400;}
+.btn-del{background:none;border:none;cursor:pointer;padding:4px;color:var(--text3);line-height:1;}
+.badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:99px;font-size:9px;font-weight:600;margin-left:5px;}
+.b-leve{background:var(--green-light);color:var(--green);}
+.b-moderada{background:var(--blue-light);color:var(--blue-dark);}
+.b-fuerte{background:var(--amber-light);color:var(--amber);}
+.b-torrencial{background:var(--red-light);color:var(--red);}
+
+/* FORM */
+.form-card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:16px;margin-bottom:12px;}
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px;}
+.field input,.field select,.field textarea{width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:15px;color:var(--text);background:var(--bg);outline:none;-webkit-appearance:none;}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue);}
+.field textarea{height:70px;resize:none;font-family:inherit;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.int-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.int-opt{padding:10px 8px;border-radius:var(--radius-sm);border:1.5px solid var(--border);text-align:center;cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);background:var(--bg);transition:all .15s;}
+.int-opt .sub{font-size:9px;font-weight:400;display:block;margin-top:2px;}
+.int-opt.sel-leve{border-color:var(--green);background:var(--green-light);color:var(--green);}
+.int-opt.sel-moderada{border-color:var(--blue);background:var(--blue-light);color:var(--blue-dark);}
+.int-opt.sel-fuerte{border-color:var(--amber);background:var(--amber-light);color:var(--amber);}
+.int-opt.sel-torrencial{border-color:var(--red);background:var(--red-light);color:var(--red);}
+.btn-save{width:100%;background:var(--blue);color:#fff;border:none;border-radius:var(--radius);padding:15px;font-size:16px;font-weight:600;cursor:pointer;margin-top:4px;letter-spacing:.2px;}
+.btn-save:active{opacity:.85;}
+
+/* FILTERS */
+.filters{display:flex;gap:8px;margin-bottom:12px;}
+.filters select{flex:1;padding:9px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:12px;color:var(--text2);background:var(--surface);-webkit-appearance:none;}
+
+/* BOTTOM NAV */
+.bottom-nav{display:flex;background:var(--surface);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom,0);flex-shrink:0;}
+.nav-btn{flex:1;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;border:none;background:none;color:var(--text3);}
+.nav-btn.active{color:var(--blue);}
+.nav-btn svg{width:22px;height:22px;}
+.nav-btn span{font-size:10px;font-weight:500;}
+
+/* INSTALL BANNER */
+.install-banner{background:var(--blue-light);border:1px solid var(--blue-mid);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;}
+.install-banner .ib-text{flex:1;font-size:12px;color:var(--blue-dark);line-height:1.4;}
+.install-banner .ib-text strong{display:block;font-size:13px;margin-bottom:2px;}
+.install-banner .ib-close{background:none;border:none;cursor:pointer;color:var(--blue-dark);font-size:18px;padding:2px 6px;}
+.empty{text-align:center;padding:40px 20px;color:var(--text3);font-size:13px;line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="status-bar">
+    <h1>&#127783; Pluviómetro</h1>
+    <div class="sb-right">
+      <span class="mm-badge" id="sb-mes">— mm mes</span>
+      <span class="clock" id="clock">--:--</span>
+    </div>
+  </div>
+
+  <div class="screen">
+    <!-- INICIO -->
+    <div class="page active" id="pg-inicio">
+      <div class="scroll">
+        <div id="install-banner" class="install-banner" style="display:none;">
+          <div style="font-size:28px;line-height:1;">&#9989;</div>
+          <div class="ib-text"><strong>Instalar como app</strong>Tocá el menú del navegador y seleccioná "Agregar a pantalla de inicio"</div>
+          <button class="ib-close" onclick="document.getElementById('install-banner').style.display='none'">&#10005;</button>
+        </div>
+        <div class="metrics">
+          <div class="metric hero"><div class="lbl">Total acumulado</div><div class="val" id="m-total">0<span class="unit"> mm</span></div></div>
+          <div class="metric"><div class="lbl">Este mes</div><div class="val" id="m-mes">0<span class="unit"> mm</span></div></div>
+          <div class="metric"><div class="lbl">Promedio</div><div class="val" id="m-prom">0<span class="unit"> mm</span></div></div>
+          <div class="metric"><div class="lbl">Eventos</div><div class="val" id="m-count">0</div></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-title">Últimos registros</div>
+          <div class="legend">
+            <span class="leg"><span class="leg-sq" style="background:#3B6D11"></span>Leve</span>
+            <span class="leg"><span class="leg-sq" style="background:#185FA5"></span>Moderada</span>
+            <span class="leg"><span class="leg-sq" style="background:#854F0B"></span>Fuerte</span>
+            <span class="leg"><span class="leg-sq" style="background:#A32D2D"></span>Torrencial</span>
+          </div>
+          <div style="position:relative;height:160px;"><canvas id="chart" role="img" aria-label="Gráfico de precipitaciones recientes">Sin datos.</canvas></div>
+        </div>
+        <div class="sec-label">Últimos eventos</div>
+        <div id="lista-inicio"></div>
+      </div>
+    </div>
+
+    <!-- REGISTRAR -->
+    <div class="page" id="pg-registrar">
+      <div class="scroll">
+        <div class="form-card">
+          <div class="card-title">&#43; Nuevo registro</div>
+          <div class="field"><label>Fecha</label><input type="date" id="f-fecha"></div>
+          <div class="row2">
+            <div class="field"><label>Milímetros (mm)</label><input type="number" id="f-mm" placeholder="0.0" min="0" step="0.1" inputmode="decimal"></div>
+            <div class="field"><label>Duración (min)</label><input type="number" id="f-dur" placeholder="ej. 45" inputmode="numeric"></div>
+          </div>
+          <div class="field">
+            <label>Intensidad</label>
+            <div class="int-grid">
+              <div class="int-opt sel-leve" data-int="leve" onclick="selectInt(this)">Leve<span class="sub">&lt;2 mm/h</span></div>
+              <div class="int-opt" data-int="moderada" onclick="selectInt(this)">Moderada<span class="sub">2–15 mm/h</span></div>
+              <div class="int-opt" data-int="fuerte" onclick="selectInt(this)">Fuerte<span class="sub">15–30 mm/h</span></div>
+              <div class="int-opt" data-int="torrencial" onclick="selectInt(this)">Torrencial<span class="sub">&gt;30 mm/h</span></div>
+            </div>
+          </div>
+          <div class="field"><label>Observaciones (opcional)</label><textarea id="f-obs" placeholder="Granizo, tormenta eléctrica..."></textarea></div>
+          <button class="btn-save" onclick="addRecord()">Guardar registro</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORIAL -->
+    <div class="page" id="pg-historial">
+      <div class="scroll">
+        <div class="filters">
+          <select id="f-mes" onchange="renderHist()"><option value="">Todos los meses</option></select>
+          <select id="f-int" onchange="renderHist()">
+            <option value="">Todas</option>
+            <option value="leve">Leve</option>
+            <option value="moderada">Moderada</option>
+            <option value="fuerte">Fuerte</option>
+            <option value="torrencial">Torrencial</option>
+          </select>
+        </div>
+        <div id="lista-hist"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <button class="nav-btn active" id="nav-inicio" onclick="goPage('inicio')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12L12 3l9 9"/><path d="M9 21V12h6v9"/></svg>
+      <span>Inicio</span>
+    </button>
+    <button class="nav-btn" id="nav-registrar" onclick="goPage('registrar')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <span>Registrar</span>
+    </button>
+    <button class="nav-btn" id="nav-historial" onclick="goPage('historial')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span>Historial</span>
+    </button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const ICON192 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAEyUlEQVR4nO3WQYrYWBAEUR/Dt5vTzTk9eGcGY9rdkl7VVyTEPvmVgfTt+z//fot4K7xAhIQXiJDwAhESXiBCwgtESHiBCAkvECHhBSIkvECEhBeIkPACERJeIELCC0RIeIEICS8QIeEFIiS8QISEF4iQ8AIREl4gQsILREh4gQgJLxAh4QUiJLxAhIQXiJDwAhESXiBCwgtESHiBCAkvECHhBSIkvECEhBeIkPACERJeIELCC0RIeIEICS8QIeEFIiS8QISEF4iQ8AIREl4gQsILREh4gQgJLxAh4QXewo9PRHd+A7zAiXxm7Elh4AVO4M7BJ8S98AKbkcP/f/RbbIUX2IYe+kei32gTvMAW9Kg/E/1mG+AFpqNHfEX0G06GF5iMHu6V0W85FV5gInqsd0a/7TR4gWnogT4R/caT4AUmoYf5ZPRbT4EXmIAeo4x+ew0voNEDnBB9gwRo/Dz6FgnQ+Hn0TRKg8fPo2yRA4+fRN0qAxs+jb5UACUCjb5UAjZ9H3ywBGj+Pvl0CNH4efcMESAAafcMEaPw8+pYJ0Ph59E0TIAFo9E0ToPHz6NsmQALQ6NsmQOPn0TdOgASg0TdOgASg0TdOgMbPo2+dAAlAo2+dAI2fR988ARKARt88ARKARt88ARKARt88ARo/j759AiQAjb59AiQAjb59AiQAjb59AiQAjb796wXQAyi7JeAFEmB/9AYSoNDoDSRAodEbSIBCozeQAIVGb4AKoB+/FP4F0A9Q3hv+BUiCojLiFygJishVm02AsjIjBUiC8kSu3OvlAiRBuTNXb/UWAZKg3JE7dnqbAElQrsxdG71VgCQoV+TOfd4uQBKUr+TubT4iQBKUz+SJXT4mQBKUv8lTm3xUgCQoH8mTe0yAMi5HC5AE5U95eotEgCQov4vYIRMgCcqvURukAiRB+Rm5Py5AErw7ent8/Enw3ujNjRIgCd4VvbWRAiTBO6I3NlqAJDg7elsJUGj0tlYIkARnRm9qlQBJcFb0llYKkARnRG9otQBJsDt6O0cIkAQ7ozdzlABJsCt6K0cKkAQ7ojdytABJMDt6G68QIAlmRm8iAQqN3sSrBEiCWdFbeKUASTAjegOvFiAJbPTtEyAJWPTNEyAJWPStEyAJWPSNEyAJWPRtEyAJWPRNEyAJWPQtEyABaPQtEyAJWPQNEyAJWPTtEiAJWPTNEiAJWPStEiAJWPSNEiAJWPRtEiAJWPRNEiAJWPQtEiAJWPQNEiABaPQNEiAJWPTba3iBKeghiug3nwAvMAk9yCej33oKvMA09DCfiH7jSfACE9EDvTP6bafBC0xFD/WO6DedCC8wGT3YK6Pfciq8wHT0cK+IfsPJ8AIb0AP+SvTbTYcX2IAe8Vei3246vMAW9JA/E/1mG+AFNqEH/TfRb7UFXmAbetgfiX6jTfACG9ED/1P022yDF9iKHvrvot9kI7zAZvTgf41+i63wAtvRw/8Z/Qab4QVOoPHvhRc4hca/E17gFBJgJ7zASTT+ffACp9H4d8ELnEjj3wMvcCqNfwe8wMk0/vnwAqfT+GfDC0RIeIEICS8QIeEFIiS8QISEF4iQ8AIREl4gQsILREh4gQgJLxAh4QUiJLxAhIQXiJDwAhGS/wCLFOxYGE05PgAAAABJRU5ErkJggg==';
+const ICON512 = 'data:image/png;base64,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';
+
+// Inline manifest
+const manifest = {
+  name: 'Pluviómetro',
+  short_name: 'Lluvia',
+  description: 'Registro de precipitaciones',
+  start_url: '.',
+  display: 'standalone',
+  background_color: '#185FA5',
+  theme_color: '#185FA5',
+  orientation: 'portrait',
+  icons: [
+    {src: ICON192, sizes: '192x192', type: 'image/png'},
+    {src: ICON512, sizes: '512x512', type: 'image/png', purpose: 'any maskable'}
+  ]
+};
+const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+const murl = URL.createObjectURL(blob);
+document.getElementById('manifest-placeholder').href = murl;
+document.getElementById('apple-icon').href = ICON192;
+
+// Service Worker inline
+const swCode = `
+const CACHE = 'pluv-v1';
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html'])).catch(()=>{}));
+  self.skipWaiting();
+});
+self.addEventListener('activate', e => { e.waitUntil(clients.claim()); });
+self.addEventListener('fetch', e => {
+  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+});
+`;
+if ('serviceWorker' in navigator) {
+  const swBlob = new Blob([swCode], {type:'text/javascript'});
+  const swUrl = URL.createObjectURL(swBlob);
+  navigator.serviceWorker.register(swUrl).catch(()=>{});
+}
+
+// Show install hint after 3 seconds
+setTimeout(() => {
+  if (!window.matchMedia('(display-mode: standalone)').matches) {
+    document.getElementById('install-banner').style.display = 'flex';
+  }
+}, 3000);
+
+// APP LOGIC
+let records = [];
+try { records = JSON.parse(localStorage.getItem('pluv_data') || '[]'); } catch(e){}
+let selInt = 'leve';
+let chartInst = null;
+
+document.getElementById('f-fecha').value = new Date().toISOString().split('T')[0];
+
+function clock() {
+  const d = new Date();
+  document.getElementById('clock').textContent = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+clock(); setInterval(clock, 30000);
+
+function save() { try { localStorage.setItem('pluv_data', JSON.stringify(records)); } catch(e){} }
+
+const intColor = v => ({leve:'#3B6D11',moderada:'#185FA5',fuerte:'#854F0B',torrencial:'#A32D2D'}[v]||'#185FA5');
+const intLabel = v => ({leve:'Leve',moderada:'Moderada',fuerte:'Fuerte',torrencial:'Torrencial'}[v]||v);
+const fmtD = s => { const [y,m,d] = s.split('-'); return d+'/'+m+'/'+y; };
+
+function selectInt(el) {
+  document.querySelectorAll('.int-opt').forEach(o => o.className = 'int-opt');
+  selInt = el.dataset.int;
+  el.classList.add('sel-' + selInt);
+}
+
+function updateMetrics() {
+  const total = records.reduce((s,r) => s+r.mm, 0);
+  const nm = new Date().toISOString().substring(0,7);
+  const mes = records.filter(r => r.fecha.substring(0,7)===nm).reduce((s,r)=>s+r.mm,0);
+  const prom = records.length ? total/records.length : 0;
+  document.getElementById('m-total').innerHTML = total.toFixed(1) + '<span class="unit"> mm</span>';
+  document.getElementById('m-mes').innerHTML = mes.toFixed(1) + '<span class="unit"> mm</span>';
+  document.getElementById('m-prom').innerHTML = prom.toFixed(1) + '<span class="unit"> mm</span>';
+  document.getElementById('m-count').textContent = records.length;
+  document.getElementById('sb-mes').textContent = mes.toFixed(1) + ' mm mes';
+}
+
+function updateChart() {
+  const last = [...records].sort((a,b)=>a.fecha.localeCompare(b.fecha)).slice(-10);
+  const ctx = document.getElementById('chart').getContext('2d');
+  if (chartInst) chartInst.destroy();
+  if (!last.length) return;
+  chartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: last.map(r => fmtD(r.fecha)),
+      datasets: [{data: last.map(r=>r.mm), backgroundColor: last.map(r=>intColor(r.int)), borderRadius: 4, borderSkipped: false}]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: {display:false}, tooltip: { callbacks: { label: c => c.parsed.y.toFixed(1)+' mm' } } },
+      scales: {
+        x: { ticks: {font:{size:9}, maxRotation:45, autoSkip:true}, grid:{display:false} },
+        y: { beginAtZero:true, ticks:{callback:v=>v+'mm',font:{size:9}}, grid:{color:'rgba(0,0,0,.06)'} }
+      }
+    }
+  });
+}
+
+function recHTML(r) {
+  const dur = r.dur ? r.dur+' min · ' : '';
+  const obs = r.obs || 'Sin notas';
+  const drop = `<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 2C9 2 4 8 4 12a5 5 0 0010 0C14 8 9 2 9 2Z" fill="${intColor(r.int)}" opacity=".8"/></svg>`;
+  const bgMap = {leve:'#EAF3DE',moderada:'#E6F1FB',fuerte:'#FAEEDA',torrencial:'#FCEBEB'};
+  return `<div class="rec">
+    <div class="rec-dot" style="background:${bgMap[r.int]||'#E6F1FB'}">${drop}</div>
+    <div class="rec-body">
+      <div class="rec-date">${fmtD(r.fecha)}<span class="badge b-${r.int}">${intLabel(r.int)}</span></div>
+      <div class="rec-sub">${dur}${obs}</div>
+    </div>
+    <div class="rec-right">
+      <span class="rec-mm">${r.mm.toFixed(1)}<span class="rec-mmunit">mm</span></span>
+      <button class="btn-del" onclick="delRec('${r.id}')">
+        <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8" fill="none"><line x1="2" y1="2" x2="12" y2="12"/><line x1="12" y1="2" x2="2" y2="12"/></svg>
+      </button>
+    </div>
+  </div>`;
+}
+
+function renderInicio() {
+  const el = document.getElementById('lista-inicio');
+  const last = [...records].sort((a,b)=>b.fecha.localeCompare(a.fecha)).slice(0,6);
+  el.innerHTML = last.length ? last.map(recHTML).join('') : '<div class="empty">Sin registros aún.<br>Tocá <strong>Registrar</strong> para comenzar.</div>';
+}
+
+function updateFiltroMes() {
+  const meses = [...new Set(records.map(r=>r.fecha.substring(0,7)))].sort().reverse();
+  const sel = document.getElementById('f-mes');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Todos los meses</option>';
+  meses.forEach(m => {
+    const [y,mo] = m.split('-');
+    const lbl = new Date(y,mo-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+    const o = document.createElement('option');
+    o.value=m; o.textContent=lbl; if(m===cur)o.selected=true;
+    sel.appendChild(o);
+  });
+}
+
+function renderHist() {
+  const mes = document.getElementById('f-mes').value;
+  const intv = document.getElementById('f-int').value;
+  const filtered = records.filter(r=>(!mes||r.fecha.substring(0,7)===mes)&&(!intv||r.int===intv))
+    .sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const el = document.getElementById('lista-hist');
+  el.innerHTML = filtered.length ? filtered.map(recHTML).join('') : '<div class="empty">Sin registros para este filtro.</div>';
+}
+
+function addRecord() {
+  const fecha = document.getElementById('f-fecha').value;
+  const mm = parseFloat(document.getElementById('f-mm').value);
+  const dur = parseInt(document.getElementById('f-dur').value)||null;
+  const obs = document.getElementById('f-obs').value.trim();
+  if (!fecha||isNaN(mm)||mm<0) { alert('Ingresá fecha y milímetros válidos.'); return; }
+  records.push({id:Date.now().toString(),fecha,mm,dur,int:selInt,obs});
+  save();
+  document.getElementById('f-mm').value='';
+  document.getElementById('f-dur').value='';
+  document.getElementById('f-obs').value='';
+  updateFiltroMes(); updateMetrics(); updateChart(); renderInicio();
+  goPage('inicio');
+}
+
+function delRec(id) {
+  if (!confirm('¿Eliminar este registro?')) return;
+  records = records.filter(r=>r.id!==id);
+  save(); updateFiltroMes(); updateMetrics(); updateChart(); renderInicio(); renderHist();
+}
+
+function goPage(p) {
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));
+  document.getElementById('pg-'+p).classList.add('active');
+  document.getElementById('nav-'+p).classList.add('active');
+  if (p==='historial') renderHist();
+}
+
+updateFiltroMes(); updateMetrics(); updateChart(); renderInicio();
+</script>
+</body>
+</html>
